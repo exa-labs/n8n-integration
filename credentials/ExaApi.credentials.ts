@@ -2,13 +2,14 @@ import type {
 	IAuthenticateGeneric,
 	ICredentialTestRequest,
 	ICredentialType,
+	Icon,
 	INodeProperties,
 } from 'n8n-workflow';
 
 export class ExaApi implements ICredentialType {
 	name = 'exaApi';
 	displayName = 'Exa API';
-	icon = 'file:exa.svg' as const;
+	icon: Icon = { light: 'file:exa.svg', dark: 'file:exa.dark.svg' };
 	documentationUrl = 'https://exa.ai/docs/reference/getting-started';
 	properties: INodeProperties[] = [
 		{

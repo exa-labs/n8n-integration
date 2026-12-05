@@ -9,7 +9,7 @@ export class Exa extends VersionedNodeType {
 		const baseDescription: INodeTypeBaseDescription = {
 			displayName: 'Exa',
 			name: 'exa',
-			icon: 'file:logo.svg',
+			icon: { light: 'file:logo.svg', dark: 'file:logo.dark.svg' },
 			group: ['transform'],
 			description: 'Search the web, read pages and run research agents with Exa',
 			defaultVersion: 2.1,

@@ -202,3 +202,28 @@ test('apiReadWithRetry retries transient failures and stops on client errors', a
 	);
 	assert.equal(notFoundCalls, 1);
 });
+
+test('apiRequestUnlessNotFound answers undefined for a 404 and throws NodeApiError otherwise', async () => {
+	const failing = (httpCode) =>
+		fakeContext(async () => {
+			throw Object.assign(new Error('failed'), { httpCode });
+		});
+	assert.equal(
+		await transport.apiRequestUnlessNotFound.call(failing('404'), 'DELETE', '/monitors/m'),
+		undefined,
+	);
+	await assert.rejects(
+		transport.apiRequestUnlessNotFound.call(failing('500'), 'DELETE', '/monitors/m'),
+		(error) => error.name === 'NodeApiError' && error.httpCode === '500',
+	);
+
+	const found = fakeContext(async () => ({ id: 'm' }));
+	assert.deepEqual(await transport.apiRequestUnlessNotFound.call(found, 'GET', '/monitors/m'), {
+		id: 'm',
+	});
+	const emptyBody = fakeContext(async () => undefined);
+	assert.deepEqual(
+		await transport.apiRequestUnlessNotFound.call(emptyBody, 'DELETE', '/monitors/m'),
+		{},
+	);
+});
