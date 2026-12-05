@@ -194,6 +194,27 @@ export async function apiRequest(
 }
 
 /**
+ * `apiRequest` for a resource that may already be gone: a 404 answers
+ * `undefined` instead of an error, and any other failure throws as usual.
+ */
+export async function apiRequestUnlessNotFound(
+	this: RequestContext,
+	method: IHttpRequestMethods,
+	endpoint: string,
+): Promise<IDataObject | undefined> {
+	try {
+		return ((await this.helpers.httpRequestWithAuthentication.call(
+			this,
+			'exaApi',
+			requestOptions(method, endpoint, {}, {}, {}),
+		)) ?? {}) as IDataObject;
+	} catch (error) {
+		if (String((error as { httpCode?: string | number }).httpCode) === '404') return undefined;
+		throw toNodeApiError(this.getNode(), error, endpoint);
+	}
+}
+
+/**
  * A read that is repeated with backoff on transient failures until `deadline`
  * (epoch ms). Only for idempotent requests: a retried create could start a
  * second billable run.

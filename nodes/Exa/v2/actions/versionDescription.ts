@@ -10,7 +10,7 @@ import * as search from './search';
 export const versionDescription: INodeTypeDescription = {
 	displayName: 'Exa',
 	name: 'exa',
-	icon: 'file:logo.svg',
+	icon: { light: 'file:logo.svg', dark: 'file:logo.dark.svg' },
 	group: ['transform'],
 	version: [2, 2.1],
 	subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',

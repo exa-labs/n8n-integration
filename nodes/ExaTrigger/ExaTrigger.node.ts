@@ -30,7 +30,7 @@ import {
 } from '../Exa/v2/helpers/monitor';
 import type { ContentsUiOptions } from '../Exa/v2/helpers/utils';
 import { parseJsonParameter } from '../Exa/v2/helpers/utils';
-import { apiRequest } from '../Exa/v2/transport';
+import { apiRequest, apiRequestUnlessNotFound } from '../Exa/v2/transport';
 
 const RUN_COMPLETED = 'monitor.run.completed';
 
@@ -83,8 +83,10 @@ function hashOf(body: IDataObject): string {
 	return createHash('sha256').update(JSON.stringify(body)).digest('hex');
 }
 
-function isNotFound(error: unknown): boolean {
-	return String((error as { httpCode?: string | number }).httpCode) === '404';
+function forgetMonitor(state: TriggerState): void {
+	delete state.monitorId;
+	delete state.webhookSecret;
+	delete state.configHash;
 }
 
 /** Sends a status without starting the workflow. */
@@ -104,7 +106,7 @@ export class ExaTrigger implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Exa Trigger',
 		name: 'exaTrigger',
-		icon: 'file:logo.svg',
+		icon: { light: 'file:logo.svg', dark: 'file:logo.dark.svg' },
 		group: ['trigger'],
 		version: 1,
 		subtitle: '={{$parameter["query"]}}',
@@ -178,6 +180,7 @@ export class ExaTrigger implements INodeType {
 				name: 'outputSchema',
 				type: 'json',
 				default: outputSchemaDefault,
+				required: true,
 				displayOptions: { show: { outputFormat: ['structured'] } },
 				description: 'JSON Schema for each run’s output',
 			},
@@ -263,33 +266,18 @@ export class ExaTrigger implements INodeType {
 				this.logger.debug('Exa Trigger: checking monitor', { monitorId: state.monitorId });
 				if (!state.monitorId) return false;
 
+				const endpoint = `/monitors/${encodeURIComponent(state.monitorId)}`;
+
 				// Parameters or the webhook URL changed since the monitor was made: replace it.
 				if (state.configHash !== hashOf(desiredMonitor(this))) {
-					try {
-						await apiRequest.call(
-							this,
-							'DELETE',
-							`/monitors/${encodeURIComponent(state.monitorId)}`,
-						);
-					} catch (error) {
-						if (!isNotFound(error)) throw error;
-					}
-					delete state.monitorId;
-					delete state.webhookSecret;
-					delete state.configHash;
+					await apiRequestUnlessNotFound.call(this, 'DELETE', endpoint);
+					forgetMonitor(state);
 					return false;
 				}
 
-				try {
-					await apiRequest.call(this, 'GET', `/monitors/${encodeURIComponent(state.monitorId)}`);
-					return true;
-				} catch (error) {
-					if (!isNotFound(error)) throw error;
-					delete state.monitorId;
-					delete state.webhookSecret;
-					delete state.configHash;
-					return false;
-				}
+				if (await apiRequestUnlessNotFound.call(this, 'GET', endpoint)) return true;
+				forgetMonitor(state);
+				return false;
 			},
 
 			async create(this: IHookFunctions): Promise<boolean> {
@@ -316,19 +304,13 @@ export class ExaTrigger implements INodeType {
 				const state = this.getWorkflowStaticData('node') as TriggerState;
 				this.logger.debug('Exa Trigger: deleting monitor', { monitorId: state.monitorId });
 				if (state.monitorId) {
-					try {
-						await apiRequest.call(
-							this,
-							'DELETE',
-							`/monitors/${encodeURIComponent(state.monitorId)}`,
-						);
-					} catch (error) {
-						if (!isNotFound(error)) throw error;
-					}
+					await apiRequestUnlessNotFound.call(
+						this,
+						'DELETE',
+						`/monitors/${encodeURIComponent(state.monitorId)}`,
+					);
 				}
-				delete state.monitorId;
-				delete state.webhookSecret;
-				delete state.configHash;
+				forgetMonitor(state);
 				return true;
 			},
 		},
