@@ -177,6 +177,23 @@ test('streamEvents reports a stream that closes before the run ends', async () =
 	assert.equal((await pending).outcome, 'closed');
 });
 
+test('streamEvents decodes characters split across chunks', async () => {
+	const stream = new EventEmitter();
+	stream.destroy = () => {};
+	const context = fakeContext(async () => ({ body: stream }));
+	const pending = transport.streamEvents.call(context, '/agent/runs', { timeoutMs: 5_000 });
+	const text = 'La compañía de 東京 — “ok” 🚀';
+	const payload = Buffer.from(
+		`event: agent_run.completed\ndata: ${JSON.stringify({ output: { text } })}\n\n`,
+	);
+	setImmediate(() => {
+		for (let i = 0; i < payload.length; i++) stream.emit('data', payload.subarray(i, i + 1));
+		stream.emit('end');
+	});
+	const { events } = await pending;
+	assert.deepEqual(events, [{ event: 'agent_run.completed', data: { output: { text } } }]);
+});
+
 test('apiReadWithRetry retries transient failures and stops on client errors', async () => {
 	let calls = 0;
 	const flaky = fakeContext(async () => {
