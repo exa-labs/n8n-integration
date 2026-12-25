@@ -341,6 +341,8 @@ export async function streamEvents(
 	const deadline = timeoutMs ? Date.now() + timeoutMs : undefined;
 
 	return await new Promise<StreamResult>((resolve) => {
+		// One decoder per stream, so a character split across two chunks survives.
+		const decoder = new TextDecoder();
 		let buffer = '';
 		let settled = false;
 
@@ -361,7 +363,7 @@ export async function streamEvents(
 				return;
 			}
 
-			buffer += typeof chunk === 'string' ? chunk : chunk.toString('utf8');
+			buffer += typeof chunk === 'string' ? chunk : decoder.decode(chunk, { stream: true });
 			const blocks = buffer.split('\n\n');
 			buffer = blocks.pop() ?? '';
 
